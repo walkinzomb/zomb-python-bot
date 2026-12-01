@@ -4,11 +4,32 @@ import asyncio
 import json
 import os
 from datetime import datetime, timedelta
+import json
+
+WHITELIST_FILE = "whitelisted_servers.json"
+
 WHITELISTED_SERVERS = [
     1573942802360836108,
     1566909311144435753,
     1571756812397707406
 ]
+
+def save_whitelist():
+    with open(WHITELIST_FILE, "w") as file:
+        json.dump(WHITELISTED_SERVERS, file, indent=4)
+
+def load_whitelist():
+    global WHITELISTED_SERVERS
+
+    try:
+        with open(WHITELIST_FILE, "r") as file:
+            WHITELISTED_SERVERS = json.load(file)
+    except FileNotFoundError:
+        save_whitelist()
+
+load_whitelist()
+
+OWNER_ID = 1573934668980428947
 
 with open("config.json", "r", encoding="utf-8") as f:
     config = json.load(f)
@@ -779,5 +800,61 @@ async def dm_role_all_error(ctx, error):
     else:
         await ctx.send(f"❌ Error: {error}")  
 
+
+@bot.command(name="whitelist")
+async def whitelist(ctx, action=None, server_id=None):
+
+    if ctx.author.id != OWNER_ID:
+        return await ctx.send("You are not authorized to manage the whitelist.")
+
+    if action is None:
+        return await ctx.send(
+            "**KY’MAR WHITELIST**\n"
+            "`!whitelist add SERVER_ID`\n"
+            "`!whitelist remove SERVER_ID`\n"
+            "`!whitelist list`"
+        )
+
+    if action.lower() == "list":
+        if not WHITELISTED_SERVERS:
+            return await ctx.send("No servers are whitelisted.")
+
+        server_list = "\n".join(
+            f"`{server_id}`" for server_id in WHITELISTED_SERVERS
+        )
+
+        return await ctx.send(
+            f"**KY’MAR WHITELISTED SERVERS**\n{server_list}"
+        )
+
+    if action.lower() not in ["add", "remove"]:
+        return await ctx.send("Invalid action. Use add, remove, or list.")
+
+    if not server_id or not server_id.isdigit():
+        return await ctx.send("Please provide a valid server ID.")
+
+    server_id = int(server_id)
+
+    if action.lower() == "add":
+        if server_id in WHITELISTED_SERVERS:
+            return await ctx.send("That server is already whitelisted.")
+
+        WHITELISTED_SERVERS.append(server_id)
+        save_whitelist()
+
+        return await ctx.send(
+            f"Server `{server_id}` has been whitelisted."
+        )
+
+    if action.lower() == "remove":
+        if server_id not in WHITELISTED_SERVERS:
+            return await ctx.send("That server is not whitelisted.")
+
+        WHITELISTED_SERVERS.remove(server_id)
+        save_whitelist()
+
+        return await ctx.send(
+            f"Server `{server_id}` has been removed from the whitelist."
+        )
 
 bot.run(TOKEN)
